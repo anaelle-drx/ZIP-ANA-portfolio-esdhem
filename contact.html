@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Me contacter · Portfolio étudiant</title>
+<link rel="stylesheet" href="style.css">
+<style>
+ body{background:var(--paper);color:var(--pine)}
+ main{max-width:680px;margin:0 auto;padding:32px 20px 60px}
+ form{display:grid;gap:16px;margin-top:24px}
+ label{display:grid;gap:6px;font-weight:600}
+ input,select,textarea{font:inherit;padding:10px;border:1px solid #a4b69a;border-radius:7px;background:#fff;color:#102b2c}
+ small{font-weight:400;color:#4a5f55}
+ #retour{margin-top:16px;padding:12px;border-radius:7px;display:none}
+ #retour.ok{display:block;background:#e4f5c4}
+ #retour.err{display:block;background:#fde2e0}
+ .button[disabled]{opacity:.6;cursor:wait}
+</style>
+</head>
+<body>
+<main>
+ <p><a href="./index.html">← Retour au portfolio</a></p>
+ <h1>Me contacter</h1>
+ <p>Thèmes : coaching, cours de langue, soutien scolaire (philosophie et mathématiques, bac), parcours humanitaire.</p>
+ <p>Cette page accepte les demandes de cours, de coaching et les offres de CDD ou CDI.</p>
+ <form id="formulaire" novalidate>
+  <label>Nom complet<input name="nom" required minlength="2" maxlength="80" autocomplete="name"></label>
+  <label>Adresse e-mail<input name="email" type="email" required autocomplete="email"></label>
+  <label>Organisation (facultatif)<input name="organisation" maxlength="120"></label>
+  <label>Message<textarea name="message" rows="6" required minlength="10" maxlength="1500"></textarea></label>
+  <label>Date souhaitée (facultatif)<input name="date_souhaitee" type="date" id="date">
+   <small>Le créneau (date et heure) sert seulement pour un coaching.</small></label>
+  <label>Heure souhaitée (facultatif)
+   <select name="heure_souhaitee"><option value="">—</option><option>09:00</option><option>12:30</option><option>17:00</option><option>18:00</option></select></label>
+  <button type="submit" class="button primary" id="envoyer">Envoyer ma demande</button>
+ </form>
+ <p id="retour" role="status" aria-live="polite"></p>
+</main>
+<script>
+// Remplacer par la Production URL du Webhook n8n (chemin contact-portfolio)
+const WEBHOOK_URL = "REMPLACER_PAR_URL_PRODUCTION";
+
+const form = document.getElementById("formulaire");
+const bouton = document.getElementById("envoyer");
+const retour = document.getElementById("retour");
+const CHAMPS = ["nom","email","organisation","message","date_souhaitee","heure_souhaitee"];
+document.getElementById("date").min = new Date().toISOString().slice(0,10);
+
+function afficher(texte, classe, reference){
+  retour.className = classe;
+  retour.textContent = texte;
+  if (reference) retour.textContent += " Référence : " + reference;
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!form.reportValidity()) return;
+  const corps = new URLSearchParams();
+  CHAMPS.forEach(c => corps.append(c, form.elements[c].value.trim()));
+  bouton.disabled = true;
+  try {
+    const r = await fetch(WEBHOOK_URL, { method: "POST", body: corps });
+    let data = null;
+    try { data = await r.json(); } catch (_) {}
+    if (r.status === 200 && data && data.ok === true) {
+      afficher(data.message || "Demande envoyée.", "ok", data.reference);
+      form.reset();
+    } else if (r.status === 400 && data && data.message) {
+      afficher(data.message, "err");
+    } else {
+      afficher("L'envoi a échoué. Merci de réessayer plus tard.", "err");
+    }
+  } catch (err) {
+    afficher("L'envoi a échoué : le serveur est injoignable.", "err");
+  } finally {
+    bouton.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
